@@ -1,0 +1,8 @@
+參考/
+.DS_Store
+*.log
+.idea/
+.vscode/
+node_modules/
+vendor/
+*.zip
