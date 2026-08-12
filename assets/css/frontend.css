@@ -44,125 +44,38 @@
 	box-shadow: 0 0 0 2px #2d3748;
 }
 
-.wcm-popup {
-	display: flex;
-	flex-direction: column;
-	max-width: 560px;
-	max-height: 420px;
-	overflow: hidden;
-	padding: 0;
-	margin: 0;
-	font-family: inherit;
-}
-
-.wcm-popup__title {
-	position: sticky;
-	top: 0;
-	z-index: 2;
-	flex-shrink: 0;
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	margin: 0;
-	padding: 12px 10px 12px 16px;
-	background: #e8f7f8;
-	font-size: 15px;
-	font-weight: 700;
-	line-height: 1.4;
-}
-
-.wcm-popup__heading {
-	display: flex;
-	align-items: baseline;
-	flex-wrap: wrap;
-	gap: 0.35em;
-	min-width: 0;
-	flex: 1;
-}
-
-.wcm-popup__name {
-	color: #134657;
-}
-
-.wcm-popup__count {
-	color: #6b33ec;
-	font-weight: 700;
-	white-space: nowrap;
-}
-
-.wcm-popup__close {
-	flex-shrink: 0;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 28px;
-	height: 28px;
-	margin: 0;
-	padding: 0;
-	border: 0;
-	border-radius: 4px;
-	background: transparent;
-	color: #134657;
-	font-size: 22px;
-	line-height: 1;
-	cursor: pointer;
-}
-
-.wcm-popup__close:hover,
-.wcm-popup__close:focus-visible {
-	background: rgba(19, 70, 87, 0.08);
-	outline: none;
-}
-
-.wcm-popup__body {
-	flex: 1 1 auto;
-	min-height: 0;
-	overflow: auto;
-	-webkit-overflow-scrolling: touch;
-}
-
-.wcm-popup__list {
+/* Custom marker popup (no Google InfoWindow chrome) */
+.wcm-map-popup {
+	position: absolute;
+	z-index: 1000;
+	transform: translate(-50%, -100%);
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
-	padding: 12px 14px 14px;
+	max-width: min(360px, 86vw);
+	max-height: min(420px, 70vh);
+	overflow: auto;
+	-webkit-overflow-scrolling: touch;
+	pointer-events: auto;
+	font-family: inherit;
 }
 
 .wcm-popup__item {
 	cursor: pointer;
-	padding: 4px;
-	border-radius: 4px;
-	transition: background-color 0.15s ease;
-}
-
-.wcm-popup__item:hover {
-	background: #f1f5f9;
 }
 
 .wcm-popup__loading {
 	padding: 12px 16px;
 	font-size: 13px;
 	color: #64748b;
+	background: #fff;
+}
+
+.wcm-popup__fallback {
+	padding: 12px 14px;
+	background: #fff;
 }
 
 .wcm-popup__fallback a {
 	font-size: 12px;
-}
-
-/* Full-bleed title bar inside Google InfoWindow */
-.gm-style .gm-style-iw-c {
-	padding: 0 !important;
-	overflow: hidden !important;
-	border-radius: 8px !important;
-}
-
-.gm-style .gm-style-iw-d {
-	overflow: hidden !important;
-	max-height: none !important;
-}
-
-/* Use our in-title close button instead of Google's default X */
-.gm-style .gm-style-iw-c:has(.wcm-popup) .gm-style-iw-chr {
-	display: none !important;
 }

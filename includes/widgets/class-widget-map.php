@@ -155,10 +155,10 @@ class Map_Widget extends Widget_Base {
 		$this->add_control(
 			'map_height',
 			array(
-				'label'      => __( '地圖高度', 'work-camping-map' ),
-				'type'       => Controls_Manager::SLIDER,
-				'size_units' => array( 'px', 'vh' ),
-				'range'      => array(
+				'label'       => __( '地圖高度', 'work-camping-map' ),
+				'type'        => Controls_Manager::SLIDER,
+				'size_units'  => array( 'px', 'vh', 'custom' ),
+				'range'       => array(
 					'px' => array(
 						'min' => 200,
 						'max' => 1200,
@@ -168,13 +168,14 @@ class Map_Widget extends Widget_Base {
 						'max' => 100,
 					),
 				),
-				'default'    => array(
+				'default'     => array(
 					'unit' => 'px',
 					'size' => 600,
 				),
-				'selectors'  => array(
+				'selectors'   => array(
 					'{{WRAPPER}} .wcm-map-canvas' => 'height: {{SIZE}}{{UNIT}};',
 				),
+				'description' => __( '選擇「自訂」可輸入如 calc(100vh - 80px) 的 CSS 數值。', 'work-camping-map' ),
 			)
 		);
 
@@ -232,16 +233,6 @@ class Map_Widget extends Widget_Base {
 			)
 		);
 
-		$this->add_control(
-			'popup_count_color',
-			array(
-				'label'       => __( '彈窗數量文字顏色', 'work-camping-map' ),
-				'type'        => Controls_Manager::COLOR,
-				'default'     => '#6B33EC',
-				'description' => __( '懸浮視窗標題旁「N筆」的顏色。', 'work-camping-map' ),
-			)
-		);
-
 		$this->end_controls_section();
 	}
 
@@ -294,7 +285,6 @@ class Map_Widget extends Widget_Base {
 		$template_id = ! empty( $settings['popup_template_id'] ) ? (int) $settings['popup_template_id'] : 0;
 		$marker_color_few  = ! empty( $settings['marker_color_few'] ) ? $settings['marker_color_few'] : '#A280F1';
 		$marker_color_many = ! empty( $settings['marker_color_many'] ) ? $settings['marker_color_many'] : '#6B33EC';
-		$popup_count_color = ! empty( $settings['popup_count_color'] ) ? $settings['popup_count_color'] : '#6B33EC';
 		$styles            = $this->parse_map_styles( isset( $settings['map_styles'] ) ? $settings['map_styles'] : '' );
 
 		$t_all = microtime( true );
@@ -351,7 +341,6 @@ class Map_Widget extends Widget_Base {
 				'data-wcm-version'           => WCM_VERSION,
 				'data-wcm-marker-color-few'  => $marker_color_few,
 				'data-wcm-marker-color-many' => $marker_color_many,
-				'data-wcm-popup-count-color' => $popup_count_color,
 				'data-wcm-popup-template'    => (string) $template_id,
 			)
 		);

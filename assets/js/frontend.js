@@ -61,16 +61,16 @@
 				markers: {},
 				clustersByKey: {},
 				postToCluster: {},
-				infoWindow: null,
+				popup: null,
 				$loop: null,
 				$map: null,
 				clusterData: [],
 				booting: false,
 				fitted: false,
 				boundsListener: null,
+				mapClickListener: null,
 				markerColorFew: '#A280F1',
 				markerColorMany: '#6B33EC',
-				popupCountColor: '#6B33EC',
 				popupTemplateId: 0,
 				markerDisplayMode: null
 			};
@@ -224,32 +224,110 @@
 		};
 	}
 
-	function buildClusterPopup(cluster, loading, instance) {
-		var count = cluster.count || (cluster.items ? cluster.items.length : 0);
-		var name = clusterDisplayName(cluster) || cluster.address || '';
-		var countColor = (instance && instance.popupCountColor) || '#6B33EC';
+	/**
+	 * Custom map overlay — shows Loop Item HTML without Google InfoWindow chrome.
+	 *
+	 * @return {google.maps.OverlayView}
+	 */
+	function createMapPopup() {
+		function WcmMapPopup() {
+			google.maps.OverlayView.call(this);
+			this.position = null;
+			this.contentHtml = '';
+			this.containerDiv = null;
+			this.onContentReady = null;
+		}
+
+		WcmMapPopup.prototype = Object.create(google.maps.OverlayView.prototype);
+		WcmMapPopup.prototype.constructor = WcmMapPopup;
+
+		WcmMapPopup.prototype.onAdd = function () {
+			var div = document.createElement('div');
+			div.className = 'wcm-map-popup';
+			div.setAttribute('role', 'dialog');
+			div.innerHTML = this.contentHtml || '';
+			// Keep map click-to-close from firing when interacting with the popup.
+			div.addEventListener('mousedown', function (event) {
+				event.stopPropagation();
+			});
+			div.addEventListener('click', function (event) {
+				event.stopPropagation();
+			});
+			div.addEventListener('dblclick', function (event) {
+				event.stopPropagation();
+			});
+			this.containerDiv = div;
+
+			var panes = this.getPanes();
+			if (panes && panes.floatPane) {
+				panes.floatPane.appendChild(div);
+			}
+
+			if (typeof this.onContentReady === 'function') {
+				this.onContentReady(div);
+			}
+		};
+
+		WcmMapPopup.prototype.draw = function () {
+			if (!this.containerDiv || !this.position) {
+				return;
+			}
+			var projection = this.getProjection();
+			if (!projection) {
+				return;
+			}
+			var point = projection.fromLatLngToDivPixel(this.position);
+			if (!point) {
+				return;
+			}
+			// Anchor bottom-center above the marker tip.
+			this.containerDiv.style.left = point.x + 'px';
+			this.containerDiv.style.top = (point.y - 12) + 'px';
+		};
+
+		WcmMapPopup.prototype.onRemove = function () {
+			if (this.containerDiv && this.containerDiv.parentNode) {
+				this.containerDiv.parentNode.removeChild(this.containerDiv);
+			}
+			this.containerDiv = null;
+		};
+
+		WcmMapPopup.prototype.setContent = function (html) {
+			this.contentHtml = html || '';
+			if (this.containerDiv) {
+				this.containerDiv.innerHTML = this.contentHtml;
+				if (typeof this.onContentReady === 'function') {
+					this.onContentReady(this.containerDiv);
+				}
+			}
+		};
+
+		WcmMapPopup.prototype.open = function (map, latLng) {
+			this.position = latLng;
+			this.setMap(map);
+			this.draw();
+		};
+
+		WcmMapPopup.prototype.close = function () {
+			this.setMap(null);
+		};
+
+		WcmMapPopup.prototype.isOpen = function () {
+			return !!this.getMap();
+		};
+
+		return new WcmMapPopup();
+	}
+
+	function buildClusterPopup(cluster, loading) {
 		var conf = cfg();
 		var loadingText = (conf.i18n && conf.i18n.loading) ? conf.i18n.loading : '載入中…';
-		var closeLabel = (conf.i18n && conf.i18n.close) ? conf.i18n.close : '關閉';
-		var html = '<div class="wcm-popup">';
-		html += '<div class="wcm-popup__title">';
-		html += '<div class="wcm-popup__heading">';
-		html += '<span class="wcm-popup__name">' + escapeHtml(name) + '</span>';
-		html += '<span class="wcm-popup__count" style="color:' + escapeHtml(countColor) + '">' +
-			escapeHtml(String(count) + '筆') + '</span>';
-		html += '</div>';
-		html += '<button type="button" class="wcm-popup__close" aria-label="' +
-			escapeHtml(closeLabel) + '">&times;</button>';
-		html += '</div>';
-		html += '<div class="wcm-popup__body">';
+		var html = '';
 
 		if (loading) {
 			html += '<div class="wcm-popup__loading">' + escapeHtml(loadingText) + '</div>';
-			html += '</div></div>';
 			return html;
 		}
-
-		html += '<div class="wcm-popup__list">';
 
 		(cluster.items || []).forEach(function (item) {
 			html += '<div class="wcm-popup__item" data-wcm-post-id="' + escapeHtml(item.id) + '" data-wcm-permalink="' + escapeHtml(item.permalink || '') + '">';
@@ -266,8 +344,29 @@
 			html += '</div>';
 		});
 
-		html += '</div></div></div>';
 		return html;
+	}
+
+	function bindPopupInteractions(instance, root) {
+		var $root = $(root);
+		$root.off('click.wcmPopup')
+			.on('click.wcmPopup', '.wcm-popup__item', function (event) {
+				var $item = $(this);
+				var postId = $item.attr('data-wcm-post-id');
+				var permalink = $item.attr('data-wcm-permalink');
+
+				// Allow native link clicks inside Loop Item HTML.
+				if ($(event.target).closest('a[href]').length) {
+					highlightLoopItem(instance, postId);
+					return;
+				}
+
+				event.preventDefault();
+				highlightLoopItem(instance, postId);
+				if (permalink) {
+					window.location.href = permalink;
+				}
+			});
 	}
 
 	function hydrateClusterFromDom(instance, cluster) {
@@ -342,29 +441,35 @@
 	function openClusterPopup(instance, clusterKey) {
 		var cluster = instance.clustersByKey[clusterKey];
 		var marker = instance.markers[clusterKey];
-		if (!cluster || !marker || !instance.map || !instance.infoWindow) {
+		if (!cluster || !marker || !instance.map || !instance.popup) {
 			dbgWarn('openClusterPopup miss', clusterKey);
 			return;
 		}
 
+		var position = marker.getPosition();
+
 		if (cluster.htmlLoaded || hydrateClusterFromDom(instance, cluster)) {
 			cluster.htmlLoaded = true;
-			instance.infoWindow.setContent(buildClusterPopup(cluster, false, instance));
-			instance.infoWindow.open(instance.map, marker);
+			instance.popup.setContent(buildClusterPopup(cluster, false));
+			instance.popup.open(instance.map, position);
 			dbg('openClusterPopup ready', clusterKey, cluster.count);
 			return;
 		}
 
-		instance.infoWindow.setContent(buildClusterPopup(cluster, true, instance));
-		instance.infoWindow.open(instance.map, marker);
+		instance.popup.setContent(buildClusterPopup(cluster, true));
+		instance.popup.open(instance.map, position);
 		dbg('openClusterPopup loading', clusterKey);
 
 		fetchClusterHtml(instance, cluster).then(function (resolved) {
 			if (!resolved || instance.clustersByKey[clusterKey] !== cluster) {
 				return;
 			}
-			instance.infoWindow.setContent(buildClusterPopup(resolved, false, instance));
-			instance.infoWindow.open(instance.map, marker);
+			instance.popup.setContent(buildClusterPopup(resolved, false));
+			if (!instance.popup.isOpen()) {
+				instance.popup.open(instance.map, position);
+			} else {
+				instance.popup.draw();
+			}
 			dbgOk('openClusterPopup hydrated', clusterKey);
 		});
 	}
@@ -708,34 +813,13 @@
 			refreshMarkersForZoom(instance);
 		});
 
-		google.maps.event.addListener(instance.infoWindow, 'domready', function () {
-			var $iw = $('.wcm-popup');
-			$iw.off('click.wcmPopup')
-				.on('click.wcmPopup', '.wcm-popup__close', function (event) {
-					event.preventDefault();
-					event.stopPropagation();
-					if (instance.infoWindow) {
-						instance.infoWindow.close();
-					}
-				})
-				.on('click.wcmPopup', '.wcm-popup__item', function (event) {
-					var $item = $(this);
-					var postId = $item.attr('data-wcm-post-id');
-					var permalink = $item.attr('data-wcm-permalink');
-
-					// Allow native link clicks inside Loop Item HTML.
-					if ($(event.target).closest('a[href]').length) {
-						highlightLoopItem(instance, postId);
-						return;
-					}
-
-					event.preventDefault();
-					highlightLoopItem(instance, postId);
-					if (permalink) {
-						window.location.href = permalink;
-					}
-				});
-		});
+		if (!instance.mapClickListener) {
+			instance.mapClickListener = instance.map.addListener('click', function () {
+				if (instance.popup && instance.popup.isOpen()) {
+					instance.popup.close();
+				}
+			});
+		}
 	}
 
 	function getFirstMapInstance() {
@@ -768,7 +852,6 @@
 		instance.booting = true;
 		instance.markerColorFew = instance.$map.attr('data-wcm-marker-color-few') || '#A280F1';
 		instance.markerColorMany = instance.$map.attr('data-wcm-marker-color-many') || '#6B33EC';
-		instance.popupCountColor = instance.$map.attr('data-wcm-popup-count-color') || '#6B33EC';
 		instance.popupTemplateId = parseInt(instance.$map.attr('data-wcm-popup-template'), 10) || 0;
 		dbg('initMap start', instance.id, 'popupTemplate', instance.popupTemplateId);
 
@@ -798,9 +881,13 @@
 			dbg('clusters from map script', clusters.length);
 			instance.clusterData = clusters;
 			indexClusters(instance, clusters);
-			instance.infoWindow = instance.infoWindow || new google.maps.InfoWindow({
-				maxWidth: 360
-			});
+
+			if (!instance.popup) {
+				instance.popup = createMapPopup();
+				instance.popup.onContentReady = function (root) {
+					bindPopupInteractions(instance, root);
+				};
+			}
 
 			if (!instance.map) {
 				var mapOptions = {
