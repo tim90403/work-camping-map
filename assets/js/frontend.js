@@ -72,6 +72,8 @@
 				markerColorFew: '#A280F1',
 				markerColorMany: '#6B33EC',
 				popupTemplateId: 0,
+				loopFocusZoomMode: 'click',
+				loopFocusZoomLevel: 14,
 				markerDisplayMode: null
 			};
 			dbg('create instance', id);
@@ -489,29 +491,52 @@
 		}
 	}
 
-	function focusCluster(instance, clusterKey, openPopup) {
+	function focusCluster(instance, clusterKey, options) {
+		options = options || {};
 		var marker = instance.markers[clusterKey];
 		if (!marker || !instance.map) {
 			dbgWarn('focusCluster miss', clusterKey);
 			return;
 		}
 		instance.map.panTo(marker.getPosition());
-		if (instance.map.getZoom() < 14) {
-			instance.map.setZoom(14);
+
+		var zoomLevel = typeof options.zoom === 'number' ? options.zoom : 0;
+		if (zoomLevel > 0) {
+			instance.map.setZoom(zoomLevel);
 		}
-		if (openPopup !== false) {
+
+		if (options.openPopup !== false) {
 			openClusterPopup(instance, clusterKey);
 		}
-		dbg('focusCluster', clusterKey);
+		dbg('focusCluster', clusterKey, 'zoom', zoomLevel || 'none');
 	}
 
-	function focusPostCluster(instance, postId) {
+	function getLoopFocusZoom(instance, source) {
+		var mode = instance.loopFocusZoomMode || 'click';
+		var level = instance.loopFocusZoomLevel || 14;
+		var shouldZoom = false;
+
+		if (mode === 'both') {
+			shouldZoom = true;
+		} else if (mode === 'hover' && source === 'hover') {
+			shouldZoom = true;
+		} else if (mode === 'click' && (source === 'click' || source === 'link')) {
+			shouldZoom = true;
+		}
+
+		return shouldZoom ? level : 0;
+	}
+
+	function focusPostCluster(instance, postId, source) {
 		var key = instance.postToCluster[String(postId)];
 		if (!key) {
 			dbgWarn('focusPostCluster no key', postId);
 			return;
 		}
-		focusCluster(instance, key, true);
+		focusCluster(instance, key, {
+			zoom: getLoopFocusZoom(instance, source),
+			openPopup: true
+		});
 	}
 
 	function saveCoordinates(item) {
@@ -853,6 +878,8 @@
 		instance.markerColorFew = instance.$map.attr('data-wcm-marker-color-few') || '#A280F1';
 		instance.markerColorMany = instance.$map.attr('data-wcm-marker-color-many') || '#6B33EC';
 		instance.popupTemplateId = parseInt(instance.$map.attr('data-wcm-popup-template'), 10) || 0;
+		instance.loopFocusZoomMode = instance.$map.attr('data-wcm-loop-zoom-mode') || 'click';
+		instance.loopFocusZoomLevel = parseInt(instance.$map.attr('data-wcm-loop-zoom-level'), 10) || 14;
 		dbg('initMap start', instance.id, 'popupTemplate', instance.popupTemplateId);
 
 		whenGoogleReady(function () {
@@ -954,7 +981,7 @@
 
 		var target = instance.map ? instance : getFirstMapInstance();
 		if (target) {
-			focusPostCluster(target, postId);
+			focusPostCluster(target, postId, source || 'click');
 		} else {
 			dbgWarn('no map instance for focus');
 		}

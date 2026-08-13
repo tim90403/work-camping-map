@@ -206,6 +206,51 @@ class Map_Widget extends Widget_Base {
 		$this->end_controls_section();
 
 		$this->start_controls_section(
+			'section_loop_sync',
+			array(
+				'label' => __( '列表連動', 'work-camping-map' ),
+			)
+		);
+
+		$this->add_control(
+			'loop_interaction_zoom',
+			array(
+				'label'       => __( '列表互動時縮放', 'work-camping-map' ),
+				'type'        => Controls_Manager::SELECT,
+				'default'     => 'click',
+				'options'     => array(
+					'none'  => __( '不縮放（僅移動地圖）', 'work-camping-map' ),
+					'click' => __( '僅點擊時縮放', 'work-camping-map' ),
+					'hover' => __( '僅滑鼠經過時縮放', 'work-camping-map' ),
+					'both'  => __( '點擊與滑鼠經過時縮放', 'work-camping-map' ),
+				),
+				'description' => __( '控制左側列表與地圖連動時，是否調整地圖縮放等級。', 'work-camping-map' ),
+			)
+		);
+
+		$this->add_control(
+			'loop_interaction_zoom_level',
+			array(
+				'label'     => __( '列表互動縮放等級', 'work-camping-map' ),
+				'type'      => Controls_Manager::SLIDER,
+				'range'     => array(
+					'px' => array(
+						'min' => 3,
+						'max' => 18,
+					),
+				),
+				'default'   => array(
+					'size' => 14,
+				),
+				'condition' => array(
+					'loop_interaction_zoom!' => 'none',
+				),
+			)
+		);
+
+		$this->end_controls_section();
+
+		$this->start_controls_section(
 			'section_marker_style',
 			array(
 				'label' => __( '標記顏色', 'work-camping-map' ),
@@ -285,6 +330,13 @@ class Map_Widget extends Widget_Base {
 		$template_id = ! empty( $settings['popup_template_id'] ) ? (int) $settings['popup_template_id'] : 0;
 		$marker_color_few  = ! empty( $settings['marker_color_few'] ) ? $settings['marker_color_few'] : '#A280F1';
 		$marker_color_many = ! empty( $settings['marker_color_many'] ) ? $settings['marker_color_many'] : '#6B33EC';
+		$loop_zoom_mode    = ! empty( $settings['loop_interaction_zoom'] ) ? $settings['loop_interaction_zoom'] : 'click';
+		$allowed_zoom_modes = array( 'none', 'click', 'hover', 'both' );
+		if ( ! in_array( $loop_zoom_mode, $allowed_zoom_modes, true ) ) {
+			$loop_zoom_mode = 'click';
+		}
+		$loop_zoom_level   = isset( $settings['loop_interaction_zoom_level']['size'] ) ? (int) $settings['loop_interaction_zoom_level']['size'] : 14;
+		$loop_zoom_level   = max( 3, min( 18, $loop_zoom_level ) );
 		$styles            = $this->parse_map_styles( isset( $settings['map_styles'] ) ? $settings['map_styles'] : '' );
 
 		$t_all = microtime( true );
@@ -342,6 +394,8 @@ class Map_Widget extends Widget_Base {
 				'data-wcm-marker-color-few'  => $marker_color_few,
 				'data-wcm-marker-color-many' => $marker_color_many,
 				'data-wcm-popup-template'    => (string) $template_id,
+				'data-wcm-loop-zoom-mode'    => $loop_zoom_mode,
+				'data-wcm-loop-zoom-level'   => (string) $loop_zoom_level,
 			)
 		);
 		?>

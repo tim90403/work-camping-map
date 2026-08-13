@@ -4,7 +4,7 @@ Tags: elementor, google maps, loop, map search, camping, scf
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -37,6 +37,10 @@ Work Camping 網站地圖（Work Camping Map）提供兩個 Elementor Widget：
 6. 於頁面放入「Work Camping 地圖列表」與「Work Camping 地圖」，設相同連動 ID；地圖 Widget 請選擇「標記懸浮視窗 Loop Item」
 
 == Changelog ==
+
+= 1.0.2 =
+* 地圖 Widget 新增「列表連動」設定：可控制列表滑鼠經過／點擊時是否縮放，以及縮放等級
+* 預設改為滑鼠經過列表時不縮放，僅移動地圖
 
 = 1.0.1 =
 * 地圖高度支援自訂 CSS（如 calc(100vh - 80px)）
